@@ -7,7 +7,12 @@
 #define block 20
 #define snakeBody 9.0f
 
+Sound sou;
+Music miu;
+
 typedef enum { DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT }Direction;
+
+typedef enum { EASY, NORMAL, HARD }Difficulty;
 
 typedef struct {
     bool game_begin;
@@ -19,8 +24,10 @@ typedef struct {
     Vector2 food;
     Direction next_dir;
     Direction dir;
+    Difficulty dif;
     int length;
     int score;
+    int sco;
     int best;
     
 }GameState;
@@ -92,7 +99,8 @@ int MoveSnake(GameState* state) {
     if (newHead.x == state->food.x && newHead.y == state->food.y) {
         if (state->length < 400){
             state->length++;
-            state->score+=10;
+            state->score+=state->sco;
+            PlaySound(sou);
         }
         eaten = 1;
     }
@@ -113,7 +121,19 @@ int MoveSnake(GameState* state) {
 
 void update(GameState* state) {
 
-    //game over
+    if (IsKeyPressed(KEY_O))
+    {
+		if (IsMusicStreamPlaying(miu))
+		{
+			PauseMusicStream(miu);
+		}
+		else
+		{
+			ResumeMusicStream(miu);
+		}
+    }
+
+    //game IsOver
     if (state->game_over) {
         if (IsKeyPressed(KEY_R)) {
             int keepBest = state->best;
@@ -127,15 +147,54 @@ void update(GameState* state) {
             state->SnakeHead[0] = (Vector2){ 380,280 };
             state->SnakeHead[1] = (Vector2){ 360,280 };
             state->SnakeHead[2] = (Vector2){ 340,280 };
+			state->dif = NORMAL;
+			state->sco = 5;
+            state->score = 0;
             state->moveTimer = 0.0f;
             state->moveInerval = 0.2f;
             state->game_over = false;
             SpawnFood(state);
 
         }
+
+		//Game Difficulty
+
         return;
     }
 
+	
+	//choose difficulty
+	if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+	{
+		if (CheckCollisionPointRec(GetMousePosition(), (Rectangle) { 40, 160, 100, 40 }))
+		{
+			state->dif = EASY;
+			state->sco = 1;
+		}
+		if (CheckCollisionPointRec(GetMousePosition(), (Rectangle) { 40, 260, 150, 40 }))
+		{
+			state->dif = NORMAL;
+			state->sco = 5;
+		}
+		if (CheckCollisionPointRec(GetMousePosition(), (Rectangle) { 40, 360, 100, 40 }))
+		{
+			state->dif = HARD;
+			state->sco = 10;
+		}
+	}
+
+	if (state->dif == EASY)
+	{
+		state->moveInerval = 0.3f;
+	}
+	else if (state->dif == NORMAL)
+	{
+		state->moveInerval = 0.2f;
+	}
+	else if (state->dif == HARD)
+	{
+		state->moveInerval = 0.1f;
+	}
 
 //pressed button -> button over
     if (CheckCollisionPointRec(GetMousePosition(), (Rectangle) { 40, 460, 100, 40 }) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
@@ -178,10 +237,30 @@ void draw(const GameState* state) {
         DrawLine(200, 100 + i * block, 600, 100 + i * block, (Color) { 80, 80, 80, 255 });
         DrawLine(200 + i * block, 100, 200 + i * block, 500, (Color) { 80, 80, 80, 255 });
     }
+
+	DrawText("version:1.0.1", 680, 580, 20, WHITE);
+	
+
+
     if(!state->game_begin)
     {
+		DrawText("Press \'O\' to Close Music", 10, 65, 20, WHITE);
+
+
         DrawRectangleLines(40, 460, 100, 40, RED);
         DrawText("PLAY", 43, 463, 36, WHITE);
+
+        //
+        DrawRectangleLines(40, 360, 100, 40, RED);
+        DrawText("HARD", 43, 363, 36, WHITE);
+
+        //
+        DrawRectangleLines(40, 260, 150, 40, RED);
+        DrawText("NORMAL", 43, 263, 36, WHITE);
+
+        //
+        DrawRectangleLines(40, 160, 100, 40, RED);
+        DrawText("EASY", 43, 163, 36, WHITE);
 
     }
     else {
@@ -204,6 +283,21 @@ void draw(const GameState* state) {
         }
 
     }
+
+    if (state->dif == EASY)
+    {
+        DrawText("EASY", 43, 163, 36, GRAY);
+    }
+    else if (state->dif == NORMAL)
+    {
+        DrawText("NORMAL", 43, 263, 36, GRAY);
+    }
+    else if (state->dif == HARD)
+    {
+        DrawText("HARD", 43, 363, 36, GRAY);
+    }
+
+
     if (state->game_over) {
         DrawText("GAME OVER!", 300, 150, 30, RED);
         DrawText("*Press 'R' to Replay*",300,500,20,WHITE);
@@ -215,31 +309,42 @@ void draw(const GameState* state) {
 int main(void) {
     
     srand((unsigned int)time(NULL));
+	InitAudioDevice();
+	sou = LoadSound("eat.wav");
     GameState state = { 0 };
     state.best = LoadBest();
-    InitWindow(800, 600, "test_raylib");
+    InitWindow(800, 600, "snakegame");
     state.length = 3;
     state.dir = DIR_RIGHT;
     state.next_dir = DIR_RIGHT;
     state.SnakeHead[0] = (Vector2){ 380,280 };
     state.SnakeHead[1] = (Vector2){ 360,280 };
     state.SnakeHead[2] = (Vector2){ 340,280 };
+	state.sco = 5;  
+    state.dif = NORMAL;
     state.score = 0;
     state.moveTimer = 0.0f;
     state.moveInerval = 0.2f;
     state.game_over = false;
     SpawnFood(&state);
     SetTargetFPS(60);
-    
-    while (!WindowShouldClose()) {
 
+     miu = LoadMusicStream("snakemusic.wav");
+
+
+    PlayMusicStream(miu);
+    while (!WindowShouldClose()) {
+        SetMusicVolume(miu, 0.5);
+        SetSoundVolume(sou, 0.9);
 
         update(&state);
         draw(&state);
-        
-        
+		UpdateMusicStream(miu);
+
+
     }
     
     CloseWindow();
+	CloseAudioDevice();
     return 0;
 }
